@@ -1,0 +1,112 @@
+html[data-od-edit-mode] body * {
+  cursor: pointer !important;
+}
+html[data-od-edit-mode] [data-od-edit-selected] {
+  outline: none !important;
+}
+html[data-od-edit-mode] [data-od-editing='true'] {
+  outline: none !important;
+  cursor: text !important;
+}
+[data-od-edit-guides-layer] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  font:
+    11px/1.2 Inter,
+    system-ui,
+    sans-serif;
+}
+[data-od-edit-guides-layer] .od-edit-guide-box {
+  position: fixed;
+  border: 1px solid var(--selected, var(--accent, CanvasText));
+  box-sizing: border-box;
+}
+[data-od-edit-guides-layer] .od-edit-guide-box-hover {
+  border-style: dashed;
+}
+[data-od-edit-guides-layer] .od-edit-guide-box-selected {
+  border-style: solid;
+}
+[data-od-edit-guides-layer] .od-edit-guide-handle {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border: 2px solid var(--selected, var(--accent, CanvasText));
+  border-radius: 999px;
+  background: Canvas;
+  box-sizing: border-box;
+}
+[data-od-edit-guides-layer] .od-edit-guide-line {
+  position: fixed;
+  background: color-mix(
+    in srgb,
+    var(--amber, var(--selected, var(--accent, CanvasText))) 70%,
+    transparent
+  );
+}
+[data-od-edit-guides-layer] .od-edit-guide-line-v {
+  width: 1px;
+}
+[data-od-edit-guides-layer] .od-edit-guide-line-h {
+  height: 1px;
+}
+[data-od-edit-guides-layer] .od-edit-guide-line-distance {
+  background: var(--amber, var(--selected, var(--accent, CanvasText)));
+}
+[data-od-edit-guides-layer] .od-edit-guide-line-reference {
+  background: color-mix(
+    in srgb,
+    var(--amber, var(--selected, var(--accent, CanvasText))) 36%,
+    transparent
+  );
+}
+[data-od-edit-guides-layer] .od-edit-guide-measure {
+  position: fixed;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--amber, var(--selected, var(--accent, CanvasText)));
+  color: var(--accent-contrast, Canvas);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--selected, var(--accent, CanvasText)) 18%, transparent);
+}
+html[data-od-hide-edit-chrome] [data-od-edit-guides-layer],
+html[data-od-hide-edit-chrome] [data-od-edit-selected],
+html[data-od-hide-edit-chrome] [data-od-editing='true'] {
+  opacity: 0 !important;
+  box-shadow: none !important;
+  outline-color: transparent !important;
+}
+[data-od-comment-pins] {
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: 2147483647 !important;
+}
+[data-od-comment-pins] > button {
+  all: initial !important;
+  position: fixed !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  display: grid !important;
+  place-items: center !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 3px !important;
+  box-sizing: border-box !important;
+  border: 2px solid white !important;
+  border-radius: 50% 50% 50% 3px !important;
+  background: #333832 !important;
+  color: white !important;
+  font:
+    600 10px/1 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif !important;
+  box-shadow: 0 1px 4px #0004 !important;
+}
+[data-od-comment-pins] > button:focus-visible {
+  outline: 2px solid #32774e !important;
+}

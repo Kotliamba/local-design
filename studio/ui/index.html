@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OpenDesign Local</title>
+    <link rel="stylesheet" href="studio.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <button id="brand" class="brand" title="Все проекты">
+        <img src="logo.svg" alt="" />OpenDesign <span>Local</span>
+      </button>
+      <div id="breadcrumb" hidden>
+        <span class="slash">/</span><button id="back">Проекты</button><span class="slash">/</span
+        ><strong id="project-name"></strong>
+      </div>
+      <button id="import" class="primary"><span data-icon="plus"></span>Добавить папку</button>
+    </header>
+    <main id="home">
+      <div class="home-title">
+        <h1>Проекты</h1>
+        <span id="project-count"></span>
+      </div>
+      <div id="project-list"></div>
+    </main>
+    <main id="workspace" hidden>
+      <div id="toolbar">
+        <label class="file-control" title="Страница проекта"
+          ><span data-icon="file"></span
+          ><select id="file" aria-label="Страница проекта"></select
+        ></label>
+        <div class="modes" role="group" aria-label="Инструменты холста">
+          <button data-mode="preview" title="Открывать ссылки и взаимодействовать со страницей">
+            <span data-icon="cursor"></span><span>Просмотр</span>
+          </button>
+          <button data-mode="inspect" title="Выбрать элемент и изменить свойства">
+            <span data-icon="inspect"></span><span>Инспектор</span>
+          </button>
+          <button data-mode="comment" title="Оставить комментарий для Codex">
+            <span data-icon="chat"></span><span>Комментарии</span
+            ><small id="comment-count" hidden></small>
+          </button>
+        </div>
+        <div class="canvas-controls">
+          <label title="Размер экрана"
+            ><span data-icon="monitor"></span
+            ><select id="device" aria-label="Размер экрана">
+              <option value="">Холст</option>
+              <option value="390">390 px</option>
+              <option value="768">768 px</option>
+              <option value="1440">1440 px</option>
+            </select></label
+          >
+          <select id="zoom" title="Масштаб" aria-label="Масштаб">
+            <option value=".5">50%</option>
+            <option value=".75">75%</option>
+            <option value="1" selected>100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+          <button id="reload" class="icon-button" title="Обновить холст" aria-label="Обновить холст">
+            <span data-icon="reload"></span>
+          </button>
+        </div>
+      </div>
+      <div id="work-area">
+        <div id="canvas">
+          <div id="frame-box">
+            <iframe
+              id="preview"
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              title="Холст проекта"
+            ></iframe>
+          </div>
+          <div id="canvas-empty" class="empty" hidden></div>
+        </div>
+        <aside id="panel" hidden>
+          <div class="panel-title">
+            <h2 id="panel-name"></h2>
+            <button
+              id="close-panel"
+              class="icon-button"
+              aria-label="Закрыть панель"
+              title="Закрыть панель"
+            >
+              <span data-icon="close"></span>
+            </button>
+          </div>
+          <div id="inspect-view" class="panel-body"></div>
+          <div id="comment-view" class="panel-body" hidden>
+            <form id="composer">
+              <label for="message">Комментарий для Codex</label>
+              <div id="comment-target"></div>
+              <textarea id="message" rows="4" placeholder="Что нужно изменить?" required></textarea>
+              <label class="attachment"
+                ><input id="images" type="file" accept="image/png,image/jpeg,image/webp" multiple /><span
+                  >Прикрепить изображения</span
+                ></label
+              >
+              <div id="attached" hidden>
+                <span></span><button type="button" id="clear-images">Убрать</button>
+              </div>
+              <button id="send" class="primary" type="submit">
+                Отправить <span data-icon="arrow-up"></span>
+              </button>
+            </form>
+            <div class="history-heading">
+              <h3>История проекта</h3>
+              <span id="history-count"></span>
+            </div>
+            <div id="history"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <dialog id="image-dialog">
+      <div>
+        <strong id="image-name"></strong
+        ><button class="icon-button" id="image-close" aria-label="Закрыть">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <img id="image-preview" alt="" />
+    </dialog>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
