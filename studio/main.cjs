@@ -39,10 +39,15 @@ function watch(project) {
   unwatch();
   active = project;
   try {
-    watcher = fs.watch(project.root, { recursive: true }, (_, filename) => {
+    let entriesChanged = false;
+    watcher = fs.watch(project.root, { recursive: true }, (event, filename) => {
       if (filename && /(^|[/\\])(\.|node_modules(?:[/\\]|$))/.test(filename)) return;
       clearTimeout(debounce);
-      debounce = setTimeout(() => notify({ kind: 'files', projectId: project.id, path: filename }), 180);
+      entriesChanged ||= event === 'rename' || !filename;
+      debounce = setTimeout(() => {
+        notify({ kind: 'files', projectId: project.id, entriesChanged });
+        entriesChanged = false;
+      }, 180);
     });
     watcher.on('error', () => {
       watcher?.close();
@@ -175,7 +180,7 @@ else {
       comments = makeComments({
         dataDir,
         projectById: (id) => projects.byId(id),
-        onChange: () => notify({ kind: 'comments' }),
+        onChange: (projectId) => notify({ kind: 'comments', projectId }),
       });
       wireStudio(projects);
       serve(projects);

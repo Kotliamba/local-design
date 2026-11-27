@@ -233,40 +233,8 @@
       .filter(function (child) {
         return child !== el && !isHostNode(child);
       })
-      .map(rectFor)
-      .filter(Boolean)
-      .slice(0, 24);
-  }
-  function alignmentGuidesFor(rect, parentRect) {
-    var guides = [];
-    if (!rect) return guides;
-    guides.push({ orientation: 'vertical', position: rect.x, label: 'left' });
-    guides.push({
-      orientation: 'vertical',
-      position: rect.x + Math.round(rect.width / 2),
-      label: 'center',
-    });
-    guides.push({ orientation: 'vertical', position: rect.x + rect.width, label: 'right' });
-    guides.push({ orientation: 'horizontal', position: rect.y, label: 'top' });
-    guides.push({
-      orientation: 'horizontal',
-      position: rect.y + Math.round(rect.height / 2),
-      label: 'middle',
-    });
-    guides.push({ orientation: 'horizontal', position: rect.y + rect.height, label: 'bottom' });
-    if (parentRect) {
-      guides.push({
-        orientation: 'vertical',
-        position: parentRect.x + Math.round(parentRect.width / 2),
-        label: 'parent center',
-      });
-      guides.push({
-        orientation: 'horizontal',
-        position: parentRect.y + Math.round(parentRect.height / 2),
-        label: 'parent middle',
-      });
-    }
-    return guides;
+      .slice(0, 24)
+      .map(rectFor);
   }
   function measurementsFor(rect, parentRect, siblings) {
     var measurements = [];
@@ -337,28 +305,6 @@
     }
     return measurements;
   }
-  function isLayoutContainer(el) {
-    var display = window.getComputedStyle(el).display || '';
-    if (display.indexOf('flex') >= 0 || display.indexOf('grid') >= 0) return true;
-    return hasOwnDisplayHiddenState(el) && inferKind(el) === 'container';
-  }
-  function hasOwnDisplayHiddenState(el) {
-    var computed = window.getComputedStyle(el);
-    return computed.display === 'none' || el.hasAttribute('hidden');
-  }
-  function hasHiddenAncestorDisplayState(el) {
-    var node = el;
-    while (node && node !== document.documentElement) {
-      if (hasOwnDisplayHiddenState(node)) return true;
-      node = node.parentElement;
-    }
-    return false;
-  }
-  function isHiddenTarget(el, rect) {
-    var targetVisibility = window.getComputedStyle(el).visibility;
-    if (targetVisibility === 'hidden' || targetVisibility === 'collapse') return true;
-    return hasHiddenAncestorDisplayState(el);
-  }
   function selectorFor(el) {
     var parts = [];
     for (var node = el; node && node !== document.documentElement; node = node.parentElement) {
@@ -383,14 +329,12 @@
     }
     return parts.join(' > ');
   }
-  function targetFrom(el, includeOuterHtml) {
-    var rect = el.getBoundingClientRect();
+  function targetFrom(el) {
     var ownRect = rectFor(el);
     var parentRect = rectFor(el.parentElement);
     var siblingRects = siblingRectsFor(el);
     var kind = inferKind(el);
     var id = stableId(el);
-    var hidden = isHiddenTarget(el, rect);
     var fields = {};
     if (kind === 'link') {
       fields.text = (el.textContent || '').trim();
@@ -409,42 +353,18 @@
       screen: el.closest('[data-screen]')?.dataset.screen || '',
       state: el.closest('[data-state]')?.dataset.state || '',
       leaf: !el.children.length,
-      kind: kind,
       label: labelFor(el, id, kind),
       tagName: el.tagName ? el.tagName.toLowerCase() : 'element',
-      className: typeof el.className === 'string' ? el.className : '',
       text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180),
-      rect: {
-        x: Math.round(rect.x),
-        y: Math.round(rect.y),
-        width: Math.round(rect.width),
-        height: Math.round(rect.height),
-      },
+      rect: ownRect,
       fields: fields,
       attributes: attrsFor(el),
       styles: stylesFor(el),
       computedSummary: computedSummaryFor(el),
-      parentRect: parentRect,
-      siblingRects: siblingRects,
       measurements: measurementsFor(ownRect, parentRect, siblingRects),
-      alignmentGuides: alignmentGuidesFor(ownRect, parentRect),
-      isLayoutContainer: isLayoutContainer(el),
-      isHidden: hidden,
-      outerHtml: includeOuterHtml
-        ? (el.outerHTML || '')
-            .replace(/\sdata-od-runtime-id="[^"]*"/g, '')
-            .replace(/\sdata-od-source-path="[^"]*"/g, '')
-            .replace(/\sdata-od-id="path-[^"]*"/g, '')
-            .replace(/\sdata-od-edit-selected="[^"]*"/g, '')
-        : '',
     };
   }
-  var lastHoverId = null;
   var lastHoverEl = null;
-  var guidesMemoryEl = null;
-  var guidesMemoryId = null;
-  var guidesMemoryClearedAt = 0;
-  var guidesEnabled = true;
   var selectedTargetId = null;
   var DRAG_THRESHOLD = 4;
   var dragPending = null;
@@ -467,8 +387,6 @@
     return prefix ? prefix + ' ' + t : t;
   }
   function clearHoverTracking() {
-    if (lastHoverEl) guidesMemoryClearedAt = Date.now();
-    lastHoverId = null;
     lastHoverEl = null;
   }
   function ensureGuidesLayer() {
@@ -493,9 +411,7 @@
     if (text) node.textContent = text;
     layer.appendChild(node);
   }
-  function renderBox(layer, target, mode) {
-    if (!target || !target.rect) return;
-    var rect = target.rect;
+  function renderBox(layer, rect, mode) {
     addGuideNode(layer, 'od-edit-guide-box od-edit-guide-box-' + mode, {
       left: rect.x + 'px',
       top: rect.y + 'px',
@@ -503,10 +419,8 @@
       height: rect.height + 'px',
     });
   }
-  function renderSelectedChrome(layer, target) {
-    if (!target || !target.rect) return;
-    renderBox(layer, target, 'selected');
-    var rect = target.rect;
+  function renderSelectedChrome(layer, rect) {
+    renderBox(layer, rect, 'selected');
     var points = [
       [rect.x, rect.y],
       [rect.x + rect.width / 2, rect.y],
@@ -525,7 +439,7 @@
     }
   }
   function renderSelectedChromeForCurrent() {
-    if (!enabled || !guidesEnabled || !selectedTargetId) {
+    if (!enabled || !selectedTargetId) {
       clearGuidesLayer();
       return;
     }
@@ -536,7 +450,7 @@
     }
     var layer = ensureGuidesLayer();
     layer.replaceChildren();
-    renderSelectedChrome(layer, targetFrom(selectedEl, false));
+    renderSelectedChrome(layer, rectFor(selectedEl));
   }
   function rectCenter(rect) {
     return {
@@ -652,47 +566,24 @@
       });
     });
   }
-  function renderHoverRelation(hoverTarget) {
-    if (!enabled || !guidesEnabled || !hoverTarget || !hoverTarget.rect) {
-      clearGuidesLayer();
-      return;
-    }
-    var selectedEl = selectedTargetId ? findById(selectedTargetId) : null;
-    if (selectedEl && stableId(selectedEl) === hoverTarget.id) {
-      renderSelectedChromeForCurrent();
-      return;
-    }
-    var layer = ensureGuidesLayer();
+  function renderHoverRelation(el) {
+    const selected = selectedTargetId && findById(selectedTargetId);
+    if (selected === el) return renderSelectedChromeForCurrent();
+    const rect = rectFor(el);
+    const selectedRect = selected && rectFor(selected);
+    const layer = ensureGuidesLayer();
     layer.replaceChildren();
-    renderReferenceGuides(layer, hoverTarget.rect);
-    if (selectedEl) {
-      renderSelectedChrome(layer, targetFrom(selectedEl, false));
-    }
-    renderBox(layer, hoverTarget, 'hover');
-    if (selectedEl) {
-      addRelationMeasurement(layer, targetFrom(selectedEl, false).rect, hoverTarget.rect);
+    renderReferenceGuides(layer, rect);
+    renderBox(layer, rect, 'hover');
+    if (selectedRect) {
+      renderSelectedChrome(layer, selectedRect);
+      addRelationMeasurement(layer, selectedRect, rect);
     }
   }
-  function postHoverTarget(el) {
-    if (!enabled || !el) return;
-    var id = stableId(el);
-    if (id === lastHoverId) return;
-    lastHoverId = id;
+  function hover(el) {
+    if (lastHoverEl === el) return;
     lastHoverEl = el;
-    guidesMemoryEl = el;
-    guidesMemoryId = id;
-    var target = targetFrom(el, false);
-    renderHoverRelation(target);
-  }
-  function renderHoverRelationOnly(el) {
-    if (!enabled || !el) return;
-    var id = stableId(el);
-    if (id === lastHoverId) return;
-    lastHoverId = id;
-    lastHoverEl = el;
-    guidesMemoryEl = el;
-    guidesMemoryId = id;
-    renderHoverRelation(targetFrom(el, false));
+    renderHoverRelation(el);
   }
   function clearSelectedTarget() {
     var selected = document.querySelectorAll('[data-od-edit-selected]');
@@ -751,7 +642,6 @@
       sel.addRange(range);
     } catch (e) {}
   }
-  var guard = window.__odEditGuard || null;
   var activeTextEdit = null;
   document.addEventListener(
     'input',
@@ -784,10 +674,10 @@
     var session = activeTextEdit;
     activeTextEdit = null;
     var el = session.el;
-    el.removeAttribute('contenteditable');
+    if (session.contentEditable === null) el.removeAttribute('contenteditable');
+    else el.setAttribute('contenteditable', session.contentEditable);
     el.removeAttribute('data-od-editing');
-    el.removeEventListener('keydown', session.onKey);
-    if (guard) guard.editingEl = null;
+
     var value = (el.textContent || '').trim();
     var changed = value !== session.originalText.trim();
     if (commit && changed) {
@@ -812,30 +702,30 @@
       return;
     }
     if (activeTextEdit) finishActiveTextEdit(true);
-    if (el.getAttribute('contenteditable') === 'true') return;
+    const contentEditable = el.getAttribute('contenteditable');
+    if (el.isContentEditable) return;
     var originalText = el.textContent || '';
     clearSelectedTarget();
     el.setAttribute('contenteditable', 'plaintext-only');
     el.setAttribute('data-od-editing', 'true');
-    if (guard) guard.editingEl = el;
     try {
       el.focus();
     } catch (e) {}
     placeCaretFromClick(clickEvent, el);
-    function onKey(ev) {
-      if (ev.key === 'Enter' && !ev.shiftKey) {
-        ev.preventDefault();
-        finishActiveTextEdit(true);
-      }
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        finishActiveTextEdit(false);
-      }
-    }
-    activeTextEdit = { el: el, originalText: originalText, onKey: onKey };
-    el.addEventListener('keydown', onKey);
-    postTextSession(el, true);
+    activeTextEdit = { el, originalText, contentEditable };
   }
+  window.addEventListener(
+    'keydown',
+    function (ev) {
+      if (!activeTextEdit || !activeTextEdit.el.contains(ev.target)) return;
+      ev.stopImmediatePropagation();
+      if (!ev.isComposing && (ev.key === 'Escape' || (ev.key === 'Enter' && !ev.shiftKey))) {
+        ev.preventDefault();
+        finishActiveTextEdit(ev.key === 'Enter');
+      }
+    },
+    true,
+  );
   function camelToKebab(name) {
     return String(name).replace(/[A-Z]/g, function (m) {
       return '-' + m.toLowerCase();
@@ -874,45 +764,13 @@
     }
     return null;
   }
-  function applyPreviewStyles(id, styles, version) {
-    var el = findById(id);
-    if (!el) {
-      window.parent.postMessage(
-        {
-          type: 'od-edit-preview-style-applied',
-          id: id || '',
-          version: Number(version) || 0,
-          ok: false,
-          error: 'Target not found',
-        },
-        '*',
-      );
-      return;
-    }
-    var keys = Object.keys(styles || {});
-    try {
-      for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        var value = styles[key];
-        var cssName = camelToKebab(key);
-        if (typeof value !== 'string' || value.trim() === '') el.style.removeProperty(cssName);
-        else el.style.setProperty(cssName, value.trim());
-      }
-      window.parent.postMessage(
-        { type: 'od-edit-preview-style-applied', id: id, version: Number(version) || 0, ok: true },
-        '*',
-      );
-    } catch (e) {
-      window.parent.postMessage(
-        {
-          type: 'od-edit-preview-style-applied',
-          id: id,
-          version: Number(version) || 0,
-          ok: false,
-          error: e && e.message ? String(e.message) : 'Could not apply preview styles',
-        },
-        '*',
-      );
+  function applyPreviewStyles(id, styles) {
+    const el = findById(id);
+    if (!el) return;
+    for (const [key, value] of Object.entries(styles)) {
+      const name = camelToKebab(key);
+      if (typeof value === 'string' && value.trim()) el.style.setProperty(name, value.trim());
+      else el.style.removeProperty(name);
     }
   }
   window.addEventListener('message', function (ev) {
@@ -942,7 +800,7 @@
         if (match && !match.closest(hostNodeSelector)) {
           match.scrollIntoView({ block: 'nearest' });
           setSelectedTarget(stableId(match));
-          window.parent.postMessage({ type: 'od-edit-select', target: targetFrom(match, true) }, '*');
+          window.parent.postMessage({ type: 'od-edit-select', target: targetFrom(match) }, '*');
         }
       } catch (_) {}
       return;
@@ -958,9 +816,6 @@
         clearSelectedTarget();
         clearGuidesLayer();
         clearHoverTracking();
-        guidesMemoryEl = null;
-        guidesMemoryId = null;
-        guidesMemoryClearedAt = 0;
       }
 
       return;
@@ -973,18 +828,13 @@
       }
       return;
     }
-    if (ev.data.type === 'od-edit-guides-mode') {
-      guidesEnabled = ev.data.enabled !== false;
-      if (!guidesEnabled) clearGuidesLayer();
-      return;
-    }
     if (ev.data.type === 'od-edit-hover-reset') {
       clearHoverTracking();
       renderSelectedChromeForCurrent();
       return;
     }
     if (ev.data.type === 'od-edit-preview-style') {
-      applyPreviewStyles(ev.data.id, ev.data.styles || {}, ev.data.version);
+      applyPreviewStyles(ev.data.id, ev.data.styles || {});
       return;
     }
     if (ev.data.type === 'od-edit-preview-text') {
@@ -1068,9 +918,8 @@
       }
       if (activeTextEdit && activeTextEdit.el !== el) finishActiveTextEdit(true);
       var kind = inferKind(el);
-      var selectedTarget = targetFrom(el, true);
+      var selectedTarget = targetFrom(el);
       setSelectedTarget(selectedTarget.id);
-      renderSelectedChromeForCurrent();
       window.parent.postMessage({ type: 'od-edit-select', target: selectedTarget }, '*');
 
       if (!commentMode && (kind === 'text' || kind === 'link') && !el.children.length) {
@@ -1092,13 +941,13 @@
           renderSelectedChromeForCurrent();
           return;
         }
-        renderHoverRelationOnly(hoverEditEl);
+        hover(hoverEditEl);
         return;
       }
       if (ev.target && ev.target.closest && ev.target.closest('[data-od-editing="true"]')) return;
       var el = closestTarget(ev);
       if (!el) return;
-      postHoverTarget(el);
+      hover(el);
     },
     true,
   );
@@ -1121,7 +970,7 @@
           if (selectedTargetId !== dragPending.id) {
             setSelectedTarget(dragPending.id);
             window.parent.postMessage(
-              { type: 'od-edit-select', target: targetFrom(dragPending.el, true) },
+              { type: 'od-edit-select', target: targetFrom(dragPending.el) },
               '*',
             );
           }
@@ -1132,15 +981,11 @@
             dragPending.baseTx + dx,
             dragPending.baseTy + dy,
           );
-          if (guidesEnabled) {
-            var dragLayer = ensureGuidesLayer();
-            dragLayer.replaceChildren();
-            var dragTarget = targetFrom(dragPending.el, false);
-            renderReferenceGuides(dragLayer, dragTarget.rect);
-            renderSelectedChrome(dragLayer, dragTarget);
-          } else {
-            renderSelectedChromeForCurrent();
-          }
+          var dragLayer = ensureGuidesLayer();
+          var rect = rectFor(dragPending.el);
+          dragLayer.replaceChildren();
+          renderReferenceGuides(dragLayer, rect);
+          renderSelectedChrome(dragLayer, rect);
           ev.preventDefault();
         }
         return;
@@ -1158,23 +1003,18 @@
         renderSelectedChromeForCurrent();
         return;
       }
-      postHoverTarget(hoveredEl);
+      hover(hoveredEl);
     },
     true,
   );
   window.addEventListener('resize', renderSelectedChromeForCurrent);
   var hoverGuidesScrollScheduled = false;
-  var scheduleGuideFrame = window.requestAnimationFrame
-    ? window.requestAnimationFrame.bind(window)
-    : function (cb) {
-        return setTimeout(cb, 16);
-      };
   window.addEventListener(
     'scroll',
     function () {
       if (!enabled || hoverGuidesScrollScheduled) return;
       hoverGuidesScrollScheduled = true;
-      scheduleGuideFrame(function () {
+      requestAnimationFrame(function () {
         hoverGuidesScrollScheduled = false;
         if (!lastHoverEl) return;
         if (!lastHoverEl.isConnected) {
@@ -1182,7 +1022,7 @@
           clearGuidesLayer();
           return;
         }
-        renderHoverRelation(targetFrom(lastHoverEl, false));
+        renderHoverRelation(lastHoverEl);
       });
     },
     true,

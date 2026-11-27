@@ -9,10 +9,21 @@ async function build() {
   const root = path.resolve(__dirname, '..');
   const stage = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-package-'));
   try {
-    await fs.cp(__dirname, path.join(stage, 'studio'), {
-      recursive: true,
-      filter: (source) => !['test', 'package.cjs', 'Studio.icns'].includes(path.basename(source)),
-    });
+    const runtime = ['main.cjs', 'preload.cjs', 'codex.cjs', 'projects.cjs'];
+    const ui = [
+      'app.js',
+      'canvas-bridge.js',
+      'guides.css',
+      'index.html',
+      'inspector.js',
+      'logo.svg',
+      'preview-bridge.cjs',
+      'studio.css',
+    ];
+    await fs.mkdir(path.join(stage, 'studio/ui'), { recursive: true });
+    for (const file of [...runtime, ...ui.map((name) => 'ui/' + name)]) {
+      await fs.copyFile(path.join(__dirname, file), path.join(stage, 'studio', file));
+    }
     await fs.copyFile(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
     const { name, productName, version, description, license, main } = manifest;
     await fs.writeFile(
@@ -22,7 +33,7 @@ async function build() {
     const results = await packager({
       dir: stage,
       name: productName,
-      out: path.join(root, 'dist'),
+      out: path.join(root, 'dist', version),
       overwrite: true,
       asar: true,
       electronVersion: manifest.devDependencies.electron,

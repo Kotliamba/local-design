@@ -189,16 +189,19 @@ function makeComments({ dataDir, projectById, onChange = () => {}, run = runCode
   const active = new Map();
   let closed = false;
 
-  function save(next) {
+  function save(next, projectId) {
     const temp = filename + '.tmp';
     fs.writeFileSync(temp, JSON.stringify(next), { mode: 0o600, flush: true });
     fs.renameSync(temp, filename);
     rows = next;
-    queueMicrotask(onChange);
+    queueMicrotask(() => onChange(projectId));
   }
 
-  function update(id, status, reply) {
-    save(rows.map((row) => (row.id === id ? { ...row, status, reply } : row)));
+  function update(comment, status, reply) {
+    save(
+      rows.map((row) => (row.id === comment.id ? { ...row, status, reply } : row)),
+      comment.projectId,
+    );
   }
 
   function history(projectId) {
@@ -250,17 +253,17 @@ function makeComments({ dataDir, projectById, onChange = () => {}, run = runCode
     const row = rows.find((item) => item.projectId === projectId && item.status === 'queued');
     if (!row) return;
     const controller = new AbortController();
-    update(row.id, 'running', '');
+    update(row, 'running', '');
     const done = Promise.resolve()
       .then(() => {
         if (!controller.signal.aborted) return execute(row, controller.signal);
       })
       .then(
         (reply) => {
-          if (!controller.signal.aborted) update(row.id, 'done', reply);
+          if (!controller.signal.aborted) update(row, 'done', reply);
         },
         (error) => {
-          if (!controller.signal.aborted) update(row.id, 'error', error.message || String(error));
+          if (!controller.signal.aborted) update(row, 'error', error.message || String(error));
         },
       )
       .finally(() => {
@@ -302,7 +305,7 @@ function makeComments({ dataDir, projectById, onChange = () => {}, run = runCode
           flush: true,
         });
       }
-      save([...rows, row]);
+      save([...rows, row], projectId);
     } catch (error) {
       if (attachments.length) fs.rmSync(imageDir(row.id), { recursive: true, force: true });
       throw error;
@@ -315,7 +318,7 @@ function makeComments({ dataDir, projectById, onChange = () => {}, run = runCode
     const row = rows.find((item) => item.id === id);
     if (!row) throw new Error('Comment was not found.');
     if (row.status === 'queued' || row.status === 'running') {
-      update(id, 'cancelled', '');
+      update(row, 'cancelled', '');
       const job = active.get(row.projectId);
       if (job?.id === id) job.controller.abort();
     }

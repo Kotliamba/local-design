@@ -52,7 +52,8 @@ let frame = $('preview'),
   epoch = 0,
   historyRequest = 0,
   comments = [],
-  deferredRefresh = false;
+  deferredRefresh = false,
+  refreshFileList = false;
 let noticeTimer,
   refreshTimer,
   sending = false;
@@ -120,6 +121,12 @@ async function home() {
   target = null;
   mode = 'preview';
   comments = [];
+  source = '';
+  sourceDoc = null;
+  files = [];
+  $('history').replaceChildren();
+  $('inspect-view').replaceChildren();
+  $('file').replaceChildren();
   frame.removeAttribute('src');
   frame.replaceWith((frame = frame.cloneNode(false)));
   $('message').value = '';
@@ -187,6 +194,7 @@ async function openFile(next, suffix = '', focus = '', position = null) {
   const token = ++epoch;
   clearTimeout(refreshTimer);
   deferredRefresh = false;
+  refreshFileList = false;
   file = next;
   url = '';
   sourceDoc = null;
@@ -205,7 +213,6 @@ async function openFile(next, suffix = '', focus = '', position = null) {
   if (epoch !== token) return;
   url = base;
   source = html;
-  sourceDoc = new DOMParser().parseFromString(source, 'text/html');
   restore = position;
   focusSelector = focus;
   const newFrame = frame.cloneNode(false);
@@ -294,6 +301,8 @@ function setMode(next) {
   }
 }
 function inspector() {
+  if (mode !== 'inspect') return;
+  if (target && !sourceDoc) sourceDoc = new DOMParser().parseFromString(source, 'text/html');
   const direct = !!(sourceDoc && target && sourceElement(sourceDoc, target));
   renderInspector($('inspect-view'), target, draft, direct, {
     change,
@@ -322,12 +331,6 @@ async function discard() {
 }
 function anchor(t) {
   if (!t) return { selector: 'body', text: '', route, label: 'Страница' };
-  const attrs = Object.fromEntries(
-    Object.entries(t.attributes || {})
-      .filter(([k]) => !k.startsWith('on'))
-      .slice(0, 28)
-      .map(([k, v]) => [k, String(v).slice(0, 512)]),
-  );
   return {
     selector: t.selector,
     text: t.text,
@@ -336,10 +339,8 @@ function anchor(t) {
     screen: t.screen,
     state: t.state,
     tagName: t.tagName,
-    attributes: attrs,
     rect: t.rect,
     styles: t.computedSummary,
-    outerHtml: String(t.outerHtml || '').slice(0, 2200),
   };
 }
 async function apply() {
@@ -489,8 +490,9 @@ async function history(notify = true) {
 function safeRoute(value) {
   return typeof value === 'string' && /^[?#]/.test(value) ? value : '';
 }
-function scheduleRefresh() {
+function scheduleRefresh(entriesChanged = true) {
   if (!file) return;
+  refreshFileList ||= entriesChanged;
   if (dirty() || sending) {
     deferredRefresh = true;
     return;
@@ -502,12 +504,14 @@ function scheduleRefresh() {
         deferredRefresh = true;
         return;
       }
-      const id = project.id,
-        token = epoch,
-        entries = await api.files(id);
-      if (project?.id !== id || token !== epoch) return;
-      files = entries;
-      fileOptions();
+      if (refreshFileList) {
+        const id = project.id,
+          token = epoch;
+        const entries = await api.files(id);
+        if (project?.id !== id || token !== epoch) return;
+        files = entries;
+        fileOptions();
+      }
       if (files.includes(file)) await openFile(file, route, target?.selector, { ...scroll });
       else if (files.length) await openFile(files[0]);
       else {
@@ -676,7 +680,7 @@ $('message').onkeydown = (e) => {
 api.onChange(
   guarded(async (change) => {
     if (!project || (change?.projectId && change.projectId !== project.id)) return;
-    if (change?.kind === 'files') scheduleRefresh();
+    if (change?.kind === 'files') scheduleRefresh(change.entriesChanged);
     else await history(true);
   }),
 );
